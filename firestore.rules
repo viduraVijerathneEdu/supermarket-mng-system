@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function role() { return userDoc().data.role; }
+    function assignedBranches() { return userDoc().data.assignedBranches; }
+    function isOwner() { return signedIn() && role() == 'OWNER'; }
+    function isManager() { return signedIn() && role() == 'MANAGER'; }
+    function isCashier() { return signedIn() && role() == 'CASHIER'; }
+    function canUseBranch(branchId) {
+      return isOwner() || (isManager() && branchId in assignedBranches()) || (isCashier() && branchId in assignedBranches());
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isOwner());
+      allow write: if isOwner();
+    }
+
+    match /organizations/{orgId} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    match /branches/{branchId} {
+      allow read: if canUseBranch(branchId);
+      allow write: if isOwner();
+    }
+
+    match /products/{productId} {
+      allow read: if signedIn();
+      allow write: if isOwner() || isManager();
+    }
+
+    match /branchStocks/{branchId}/items/{productId} {
+      allow read: if canUseBranch(branchId);
+      allow write: if isOwner() || (isManager() && branchId in assignedBranches());
+    }
+
+    match /sales/{branchId}/invoices/{invoiceId} {
+      allow read: if canUseBranch(branchId);
+      allow create: if (isOwner() || isManager() || isCashier()) && branchId in assignedBranches();
+      allow update, delete: if false;
+    }
+
+    match /expenses/{branchId}/items/{expenseId} {
+      allow read: if canUseBranch(branchId);
+      allow create, update, delete: if (isOwner() || isManager()) && branchId in assignedBranches();
+    }
+
+    match /purchases/{branchId}/grns/{grnId} {
+      allow read: if canUseBranch(branchId);
+      allow create, update: if (isOwner() || isManager()) && branchId in assignedBranches();
+      allow delete: if isOwner();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if signedIn();
+      allow write: if isOwner() || isManager();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isOwner() || isManager();
+      allow create: if false; // Cloud Functions only
+      allow update, delete: if false;
+    }
+
+    match /reports/{branchId}/{doc=**} {
+      allow read: if canUseBranch(branchId) && !isCashier();
+      allow write: if false;
+    }
+  }
+}
