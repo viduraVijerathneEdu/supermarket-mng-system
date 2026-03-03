@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 220 20% 97%;
+  --foreground: 220 40% 10%;
+  --primary: 221 83% 53%;
+  --accent: 271 81% 56%;
+  --muted: 220 16% 86%;
+}
+
+.dark {
+  --background: 230 28% 7%;
+  --foreground: 210 40% 96%;
+  --primary: 196 92% 58%;
+  --accent: 271 81% 56%;
+  --muted: 220 16% 24%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+}
